@@ -28,3 +28,10 @@ The patch also corrects three faults of the editor:
 ## Tests
 
     node --test "paper-panel/tests/*.test.js"
+
+## Test AppImage
+
+`build-appimage.sh` in the top folder builds an AppImage from the official one,
+with this panel and without the AI and cloud parts. It needs both patches from
+`patches/` applied. It still carries the ONLYOFFICE name and logo, so it is for
+own testing only; a version that is passed on needs its own name and icon.
