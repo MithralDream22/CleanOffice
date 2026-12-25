@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Paper</title>
+	<script src="../v1/plugins.js"></script>
+	<script src="../v1/plugins-ui.js"></script>
+	<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+	<div class="quick">
+		<button type="button" id="cite" class="primary">Cite</button>
+		<button type="button" id="quote" title="Indents the paragraph or the selected text by 1.5 cm, 10 pt, single spacing, without quotation marks">Long quotation</button>
+		<button type="button" id="note">Footnote</button>
+	</div>
+	<nav role="tablist">
+		<button type="button" role="tab" data-tab="paper">Paper</button>
+		<button type="button" role="tab" data-tab="sources">Sources</button>
+		<button type="button" role="tab" data-tab="length">Length</button>
+		<button type="button" role="tab" data-tab="check">Check</button>
+	</nav>
+	<main id="main"></main>
+	<div id="status" role="status" aria-live="polite"></div>
+	<script src="rules.js"></script>
+	<script src="mla.js"></script>
+	<script src="checks.js"></script>
+	<script src="editor.js"></script>
+	<script src="panel.js"></script>
+</body>
+</html>

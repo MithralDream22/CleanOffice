@@ -1,0 +1,261 @@
+diff --git a/common/plugins.js b/common/plugins.js
+index 5bd49ef..990ad3d 100644
+--- a/common/plugins.js
++++ b/common/plugins.js
+@@ -1655,7 +1655,14 @@
+ 						if (task.recalculate === true && !AscCommon.History.Is_LastPointEmpty())
+ 							_t.api._afterEvalCommand(onEndScript);
+ 						else
++						{
++							// _beforeEvalCommand locked the style list. Without the matching unlock it would stay frozen
++							// until the document is closed, whenever a command changed nothing
++							let logicDocument = _t.api.getLogicDocument && _t.api.getLogicDocument();
++							if (logicDocument && logicDocument.UnlockPanelStyles)
++								logicDocument.UnlockPanelStyles(true);
+ 							onEndScript();
++						}
+ 					}, value);
+ 					return;
+ 				}
+diff --git a/word/Editor/Run.js b/word/Editor/Run.js
+index 161e8b6..eb5b5f9 100644
+--- a/word/Editor/Run.js
++++ b/word/Editor/Run.js
+@@ -1026,7 +1026,7 @@ ParaRun.prototype.private_CheckLanguageBeforeAdd = function(oNewRun, oLogicDocum
+ 	var oApi = oLogicDocument.GetApi();
+ 
+ 	// Специальный код, связанный с обработкой изменения языка ввода при наборе.
+-	if (true === oLogicDocument.CheckLanguageOnTextAdd && oApi)
++	if (true === oLogicDocument.CheckLanguageOnTextAdd && oApi && !this.private_IsLanguageSetByStyle(oLogicDocument))
+ 	{
+ 		var nRequiredLanguage = oApi.asc_getKeyboardLanguage();
+ 		var nCurrentLanguage  = this.Get_CompiledPr(false).Lang.Val;
+@@ -1054,6 +1054,32 @@ ParaRun.prototype.private_CheckLanguageBeforeAdd = function(oNewRun, oLogicDocum
+ 
+ 	return oNewRun;
+ };
++/**
++ * A paragraph style that names a language decides about the text typed in it, whatever the keyboard layout is.
++ * Otherwise an English paper written on a German keyboard would be spell checked as German
++ * @param {CDocument} logicDocument
++ * @returns {boolean}
++ */
++ParaRun.prototype.private_IsLanguageSetByStyle = function(logicDocument)
++{
++	if (!this.Paragraph)
++		return false;
++
++	let styles  = logicDocument.GetStyles();
++	let checked = {};
++	let styleId = this.Paragraph.Style_Get() || styles.GetDefaultParagraph();
++	while (styleId && !checked[styleId])
++	{
++		checked[styleId] = true;
++		let style = styles.Get(styleId);
++		if (!style)
++			return false;
++		if (undefined !== style.GetTextPr().Lang.Val)
++			return true;
++		styleId = style.GetBasedOn();
++	}
++	return false;
++};
+ /**
+  * Провяеряем добавление ссылки на сноску или добавление текста рядом с ссылкой на сноску
+  * @param {!ParaRun} oNewRun
+diff --git a/word/Editor/Styles.js b/word/Editor/Styles.js
+index c4b156e..f1eb666 100644
+--- a/word/Editor/Styles.js
++++ b/word/Editor/Styles.js
+@@ -8808,6 +8808,14 @@ CStyles.prototype.Create_StyleFromInterface = function(oAscStyle, bCheckLink)
+ 			oLinkedStyle.Set_Link(oStyle.Get_Id());
+ 		}
+ 
++		// The outline level and "keep with next" define the role of the style, not its look,
++		// so updating the style from a selection must not drop them
++		let oldParaPr = oStyle.GetParaPr();
++		if (undefined === NewStyleParaPr.OutlineLvl)
++			NewStyleParaPr.OutlineLvl = oldParaPr.OutlineLvl;
++		if (undefined === NewStyleParaPr.KeepNext)
++			NewStyleParaPr.KeepNext = oldParaPr.KeepNext;
++
+ 		oStyle.Set_TextPr(NewStyleTextPr);
+ 		oStyle.Set_ParaPr(NewStyleParaPr, true);
+ 		
+diff --git a/word/apiBuilder.js b/word/apiBuilder.js
+index 1f60abf..def3ee4 100644
+--- a/word/apiBuilder.js
++++ b/word/apiBuilder.js
+@@ -12679,6 +12679,130 @@
+ 
+ 		return element.GetPosInParent();
+ 	};
++	/**
++	 * Collects the characters of a paragraph in the way {@link ApiParagraph#GetText} counts them without numbering. The
++	 * instruction text of fields and the marks between runs have no character of their own.
++	 */
++	function private_GetParagraphChars(paragraph)
++	{
++		let chars = [];
++		paragraph.CheckRunContent(function(run)
++		{
++			for (let pos = 0, count = run.Content.length; pos < count; ++pos)
++			{
++				let item = run.Content[pos];
++				let size = 0;
++				if (item.IsText())
++					size = item.GetCodePoint() > 0xFFFF ? 2 : 1;
++				else if (item.IsSpace() || item.IsTab() || item.IsBreak())
++					size = 1;
++
++				for (; size > 0; --size)
++					chars.push({Run : run, Pos : pos});
++			}
++		});
++		return chars;
++	}
++	/**
++	 * Returns a range by character positions, counted as in {@link ApiParagraph#GetText} without numbering.
++	 * Unlike the positions of {@link ApiParagraph#GetRange}, they do not depend on how the text is split into runs and fields.
++	 * @memberof ApiParagraph
++	 * @typeofeditors ["CDE"]
++	 * @param {number} start - The position of the first character.
++	 * @param {number} end - The position after the last character.
++	 * @returns {ApiRange | null} - Returns null if there is no such text.
++	 */
++	ApiParagraph.prototype.GetCharRange = function(start, end)
++	{
++		let chars = private_GetParagraphChars(this.Paragraph);
++		let first = chars[start];
++		let last  = chars[end - 1];
++		if (!first || !last || end <= start)
++			return null;
++
++		let startPos = first.Run.GetDocumentPositionFromObject();
++		startPos.push({Class : first.Run, Position : first.Pos});
++		let endPos = last.Run.GetDocumentPositionFromObject();
++		endPos.push({Class : last.Run, Position : last.Pos + 1});
++		return new ApiRange(startPos[0].Class, startPos, endPos);
++	};
++	/**
++	 * Returns the selected part of the paragraph as character positions, counted as in {@link ApiParagraph#GetCharRange}.
++	 * @memberof ApiParagraph
++	 * @typeofeditors ["CDE"]
++	 * @returns {{Start: number, End: number} | null} - Returns null if nothing is selected in the paragraph.
++	 */
++	ApiParagraph.prototype.GetSelectedChars = function()
++	{
++		if (!this.Paragraph.IsSelectionUse())
++			return null;
++
++		let start = this.Paragraph.Get_ParaContentPos(true, true);
++		let end   = this.Paragraph.Get_ParaContentPos(true, false);
++		if (start.Compare(end) > 0)
++			[start, end] = [end, start];
++
++		let result = {"Start" : 0, "End" : 0};
++		private_GetParagraphChars(this.Paragraph).forEach(function(char)
++		{
++			let pos = char.Run.GetParagraphContentPosFromObject(char.Pos);
++			if (pos.Compare(start) < 0)
++				result["Start"]++;
++			if (pos.Compare(end) < 0)
++				result["End"]++;
++		});
++		return result;
++	};
++	/**
++	 * Moves the cursor in front of a character, counted as in {@link ApiParagraph#GetCharRange}, or to the end of the paragraph.
++	 * @memberof ApiParagraph
++	 * @typeofeditors ["CDE"]
++	 * @param {number} pos - The character position.
++	 * @returns {boolean}
++	 */
++	ApiParagraph.prototype.MoveCursorToChar = function(pos)
++	{
++		let char = private_GetParagraphChars(this.Paragraph)[pos];
++		if (char)
++			return new ApiRun(char.Run).MoveCursorToPos(char.Pos);
++
++		private_GetLogicDocument().RemoveSelection();
++		this.Paragraph.MoveCursorToEndPos(false);
++		this.Paragraph.Document_SetThisElementCurrent(true);
++		return true;
++	};
++	/**
++	 * Removes the font, size, color, indents, alignment and spacing that were set by hand on the current paragraph, so that
++	 * its style takes effect. Emphasis (bold, italic, underline, strikeout, small caps, superscript, highlight), the language,
++	 * the paragraph style and a page break before the paragraph are kept.
++	 * @memberof ApiParagraph
++	 * @typeofeditors ["CDE"]
++	 * @returns {boolean}
++	 */
++	ApiParagraph.prototype.ClearDirectFormatting = function()
++	{
++		let paragraph = this.private_GetImpl();
++		let styleId   = paragraph.Style_Get();
++		let pageBreak = paragraph.Pr.PageBreakBefore;
++
++		paragraph.CheckRunContent(function(run)
++		{
++			let pr = run.Pr.Copy();
++			run.Clear_TextFormatting();
++			run.SetBold(pr.Bold);
++			run.SetItalic(pr.Italic);
++			run.SetStrikeout(pr.Strikeout);
++			run.SetUnderline(pr.Underline);
++			run.Set_SmallCaps(pr.SmallCaps);
++			run.Set_VertAlign(pr.VertAlign);
++			run.Set_RStyle(pr.RStyle);
++		});
++		paragraph.Clear_Formatting();
++		if (styleId)
++			paragraph.Style_Add(styleId, true);
++		paragraph.Set_PageBreakBefore(pageBreak);
++		return true;
++	};
+ 	/**
+ 	 * Returns the paragraph text.
+ 	 * @memberof ApiParagraph
+@@ -17341,6 +17465,22 @@
+ 		this.Style.Set_BasedOn(oStyle.Style.Get_Id());
+ 		return true;
+ 	};
++	/**
++	 * Specifies the paragraph style that is applied to the new paragraph when Enter is pressed at the end of a paragraph
++	 * with the current style.
++	 * @memberof ApiStyle
++	 * @typeofeditors ["CDE"]
++	 * @param {ApiStyle} style - The paragraph style of the next paragraph.
++	 * @returns {boolean} - Returns false if the current style or the specified style is not a paragraph style.
++	 */
++	ApiStyle.prototype.SetNextStyle = function(style)
++	{
++		if (!(style instanceof ApiStyle) || styletype_Paragraph !== this.Style.Get_Type() || styletype_Paragraph !== style.Style.Get_Type())
++			return false;
++
++		this.Style.SetNext(style.Style.Get_Id());
++		return true;
++	};
+ 	/**
+ 	 * Returns a set of formatting properties which will be conditionally applied to the parts of a table that match the 
+ 	 * requirement specified in the sType parameter.
+@@ -35124,6 +35264,10 @@
+ 	ApiParagraph.prototype["ReplaceByElement"]       = ApiParagraph.prototype.ReplaceByElement;
+ 	ApiParagraph.prototype["AddCaption"]             = ApiParagraph.prototype.AddCaption;
+ 	ApiParagraph.prototype["SetSection"]             = ApiParagraph.prototype.SetSection;
++	ApiParagraph.prototype["ClearDirectFormatting"]  = ApiParagraph.prototype.ClearDirectFormatting;
++	ApiParagraph.prototype["GetCharRange"]           = ApiParagraph.prototype.GetCharRange;
++	ApiParagraph.prototype["GetSelectedChars"]       = ApiParagraph.prototype.GetSelectedChars;
++	ApiParagraph.prototype["MoveCursorToChar"]       = ApiParagraph.prototype.MoveCursorToChar;
+ 	ApiParagraph.prototype["GetSection"]             = ApiParagraph.prototype.GetSection;
+ 	ApiParagraph.prototype["ToJSON"]                 = ApiParagraph.prototype.ToJSON;
+ 	ApiParagraph.prototype["AddPageBreakBefore"]     = ApiParagraph.prototype.AddPageBreakBefore;
+@@ -35327,6 +35471,7 @@
+ 	ApiStyle.prototype["GetTableCellPr"]             = ApiStyle.prototype.GetTableCellPr;
+ 	ApiStyle.prototype["SetTableCellPr"]             = ApiStyle.prototype.SetTableCellPr;
+ 	ApiStyle.prototype["SetBasedOn"]                 = ApiStyle.prototype.SetBasedOn;
++	ApiStyle.prototype["SetNextStyle"]               = ApiStyle.prototype.SetNextStyle;
+ 	ApiStyle.prototype["GetConditionalTableStyle"]   = ApiStyle.prototype.GetConditionalTableStyle;
+ 	ApiStyle.prototype["SetConditionalTableStyle"]   = ApiStyle.prototype.SetConditionalTableStyle;
+ 	ApiStyle.prototype["ToJSON"]                     = ApiStyle.prototype.ToJSON;
