@@ -228,7 +228,10 @@
 		const c = t.search(/[:.?!]/);
 		if (c > 2) t = t.slice(0, c);
 		const w = t.split(' ');
-		return w.length > 5 ? w.slice(0, 4).join(' ') : t;
+		if (w.length <= 5) return t;
+		const cut = w.slice(0, 4);
+		while (cut.length > 1 && /^(the|an?|of|in|on|to|and|or|for|by|with|from|as|at)$/i.test(cut[cut.length - 1])) cut.pop();
+		return cut.join(' ');
 	}
 	function citeLabel(s, sources) {
 		const title = PART[s.type] ? [['\u201C' + shortTitle(s) + '\u201D', false]] : [[shortTitle(s), true]];

@@ -60,3 +60,5 @@ test('import from BibTeX and RIS', () => {
 	assert.equal(show(M.entry(r[0])), 'Hatcher, Melissa McCrory. “Finding.” _Mythlore_, vol. 25, 2007, pp. 43–54.');
 	assert.deepEqual(M.missing({ type: 'book', title: 'x' }), ['publisher', 'year']);
 });
+
+test('a long title is shortened at a full word', () => assert.equal(M.shortTitle({ type: 'book', title: 'Unsung Heroes of the Lord of the Rings' }), 'Unsung Heroes'));
