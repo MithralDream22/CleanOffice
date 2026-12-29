@@ -369,6 +369,73 @@ function PAPER_EDITOR() {
 		cut(first, text(first).search(/[“"„]/), text(first).search(/[“"„]/) + 1);
 	}
 
+	// ---- quotations with their citation -------------------------------------------------------------
+	/** The character next to the cursor; '' at the edge of a paragraph */
+	function near(left) {
+		let t = '';
+		// The marks of a citation field are steps without a character
+		for (let n = 0; n < 4 && !t; n++) {
+			if (left) doc.MoveCursorLeft(1, true); else doc.MoveCursorRight(1, true);
+			const r = doc.GetRangeBySelect();
+			t = r ? r.GetText({ Numbering: false }) || '' : '';
+		}
+		if (left) doc.MoveCursorRight(1, false); else doc.MoveCursorLeft(1, false);
+		return /^[\r\n]/.test(t) || (left && /[\r\n]$/.test(t)) ? '' : left ? t.slice(-1) : t.slice(0, 2);
+	}
+	/** Where nothing may be inserted: headings and the parts the panel writes itself */
+	function refuse(p) {
+		if (!p) return 'Put the cursor into your text first.';
+		if (level(p)) return 'The cursor is in a heading. Put it into your text.';
+		const c = p.GetParentContentControl && p.GetParentContentControl();
+		if (c && c.GetTag && String(c.GetTag()).indexOf('cleanoffice-') === 0) return 'The panel writes this part itself. Put the cursor into your text.';
+		return '';
+	}
+	/** Text at the cursor, with a space before it where one is missing. Returns whether a space has to follow the citation. */
+	C.lead = function (a) {
+		const p = doc.GetCurrentParagraph(), no = refuse(p);
+		if (no) return { error: no };
+		const sel = doc.GetRangeBySelect();
+		if (sel && (sel.GetText() || '').length) doc.MoveCursorRight(1, false);
+		const before = near(true), after = near(false);
+		const put = (before && !/[\s(\[\u201C\u2018\u2014]$/.test(before) ? ' ' : '') + (a.text ? a.text + ' ' : '');
+		if (put) doc.EnterText(put);
+		return { space: /^[\p{L}\p{N}\u201C(\[]/u.test(after) };
+	};
+	C.space = () => { doc.EnterText(' '); doc.MoveCursorLeft(1, false); return true; };
+	/** A long quotation in a paragraph of its own at the cursor. The text around it closes up without empty lines. */
+	C.blockQuote = function (a) {
+		const p = doc.GetCurrentParagraph(), no = refuse(p);
+		if (no) return { error: no };
+		const S = { quote: doc.GetStyle('Long Quotation'), first: doc.GetStyle('First Paragraph') };
+		if (!S.quote || !S.first) { const all = styles(a); S.quote = all.quote; S.first = all.first; }
+		const sel = doc.GetRangeBySelect();
+		if (sel && (sel.GetText() || '').length) doc.MoveCursorRight(1, false);
+		let q = p;
+		if (text(p).trim()) {
+			doc.InsertParagraphBreak();
+			const n = p.GetNext();
+			if (!text(n).trim()) q = n;
+			else {
+				if (text(p).trim()) q = p.InsertParagraph(Api.CreateParagraph(), 'after', true);
+				trimStart(n); n.SetStyle(S.first);
+			}
+			if (q !== p) trimEnd(p);
+		}
+		q.ClearDirectFormatting(); q.SetStyle(S.quote);
+		q.MoveCursorToChar(text(q).length);
+		doc.EnterText(a.text + ' ');
+		return { done: true };
+	};
+	/** After a citation was taken out: the space before it goes too */
+	C.closeUp = function () {
+		if (near(true) !== ' ') return true;
+		const after = near(false);
+		if (after && !/^[\s.,;:!?)\]]/.test(after)) return true;
+		doc.MoveCursorLeft(1, true);
+		const r = doc.GetRangeBySelect(); if (r) r.Delete();
+		return true;
+	};
+
 	// ---- sources ----------------------------------------------------------------------------------
 	const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');

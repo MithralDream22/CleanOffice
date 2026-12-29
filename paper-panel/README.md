@@ -3,6 +3,7 @@
 A side panel for the word processor that knows the "Guideline for Term Papers in Literary & Cultural Studies" (Bonn, August 2024).
 
 - **Paper**: title page, declaration, contents, margins, styles and page numbers, for a new paper or around existing text.
+- **Quotes**: imports the `.quotes` file TrueScribe exports and lists the quotes by source. Inserts a whole quote, chosen words or a version with `[...]`, in your sentence or as a long quotation, with the citation behind it. Citations become ibid. (or ibid. and page) on their own; a click on one in the text opens it for changes. Citations without a quotation can start with cf., and placeholders (to find: …) are listed until they are replaced. Importing a file again adds only what is new.
 - **Sources**: MLA 9 entries for nine kinds of source, import from `.bib` and `.ris`, citations in the text, and a bibliography that lists what is cited and sorts itself.
 - **Length**: characters with spaces and footnotes, from the introduction to the conclusion, against the range for the kind of paper.
 - **Check**: the mistakes the guideline names, each with a jump to the place.

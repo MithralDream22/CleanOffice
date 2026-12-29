@@ -18,6 +18,7 @@
 			"initDataType": "none",
 			"initData": "",
 			"buttons": [],
+			"events": ["onClick"],
 			"size": [320, 600]
 		}
 	]

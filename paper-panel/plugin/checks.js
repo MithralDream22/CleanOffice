@@ -77,7 +77,8 @@
 		add('contractions', 'Contractions', 'Write the words out, except inside quotations.', scan(CONTRACTION, text, outsideQuotes));
 		add('dash', 'Hyphen used as a dash', opts.variety === 'en-US' ? 'American English uses — without spaces.' : 'British English uses – with spaces.', scan(/\s-{1,2}\s/g));
 		add('dash-mix', opts.variety === 'en-US' ? 'British dashes in American English' : 'American dashes in British English', 'Keep to one variety of English.', opts.variety === 'en-US' ? scan(/\s–\s/g, text, outsideQuotes) : scan(/\s?—\s?/g, text, outsideQuotes));
-		add('cf', '“cf.” in a reference', 'The guideline asks to leave it out.', scan(/\bcf\./gi));
+		add('find', 'Citations still to find', 'Replace them on the Quotes tab before you hand the paper in.', scan(/\(to find: [^()]*\)/g).concat((notes || []).filter(t => t.indexOf('(to find: ') >= 0).map(t => ({ find: '(to find: ', text: around(t, t.indexOf('(to find: '), 10) }))));
+		if (!opts.cf) add('cf', '“cf.” in a reference', 'The guideline asks to leave it out.', scan(/\bcf\./gi));
 		add('long-quote', 'Quotation that may run over three lines', 'Longer than three lines means indented, 10 pt and without quotation marks.', scan(/“[^”]{270,}”/g, text));
 		// An empty line between two headings is a chapter still to be written, which the chapter check reports
 		add('empty', 'Empty lines', 'Paragraphs are separated by the indent, not by empty lines.', all.filter(function (b, k) {

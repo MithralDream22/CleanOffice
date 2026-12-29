@@ -141,6 +141,8 @@
 
 	/** One bibliography entry. sameAuthor replaces the name by three hyphens. */
 	function entry(s, sameAuthor) {
+		// A citation taken over word for word
+		if (clean(s.custom)) return tidy(marked(s.custom, false));
 		const out = [], add = (t, i) => { if (t) out.push([t, !!i]); }, push = p => p.forEach(x => out.push(x));
 		const list = (items) => add(items.filter(Boolean).join(', '));
 		const L = lead(s);
@@ -244,18 +246,25 @@
 		return clash ? [[who + ', ', false]].concat(title) : [[who, false]];
 	}
 	/**
-	 * Citations in document order: [{source, pages, noName, note, noteBrackets, quotedWork}] -> formatted parts.
-	 * An immediate repeat of the same source becomes ibid., with the page when it differs.
+	 * Citations in document order: [{source, pages, noName, note, noteBrackets, quotedWork, cf, full, find}] -> formatted parts.
+	 * An immediate repeat of the same source becomes ibid., with the page when it differs. cf puts "cf." in front,
+	 * full forbids ibid., and find is a placeholder that says what is still to be found.
 	 */
-	function citations(list, sources, useIbid) {
+	const citations = (list, sources, useIbid) => explained(list, sources, useIbid).map(x => x.parts);
+	/** The same with the reason for each form: [{parts, why}] */
+	function explained(list, sources, useIbid) {
 		const byId = {}; sources.forEach(s => { byId[s.id] = s; });
 		const cited = sources.filter(s => list.some(c => c.source === s.id));
 		let prev = null;
 		return list.map(function (c) {
 			const s = byId[c.source];
-			if (!s) { prev = null; return [['(source missing)', false]]; }
-			const pp = pages(c.pages), out = [['(', false]];
-			const repeat = useIbid && prev && prev.source === c.source && !c.quotedWork && !c.noName;
+			if (c.find !== undefined) { prev = null; return { parts: [['(to find: ' + (smart(c.find) || 'source') + ')', false]], why: 'find' }; }
+			if (!s) { prev = null; return { parts: [['(source missing)', false]], why: 'missing' }; }
+			const pp = pages(c.pages), out = [['(' + (c.cf ? 'cf. ' : ''), false]];
+			const same = prev && prev.source === c.source;
+			// Without a page of its own, ibid. would point to the page before
+			const repeat = useIbid && same && !c.full && !c.quotedWork && !c.noName && !(prev.pages && !pp);
+			const why = repeat ? (pp === prev.pages ? 'same' : 'page') : same && useIbid ? (c.full ? 'full' : c.noName ? 'named' : c.quotedWork ? 'quoted' : 'nopage') : prev ? 'other' : 'first';
 			if (c.quotedWork) out.push([smart(c.quotedWork), true], [', qtd. from ', false]);
 			if (repeat) out.push([pp && pp !== prev.pages ? 'ibid. ' + pp : 'ibid.', false]);
 			else {
@@ -267,7 +276,7 @@
 			out.push([')', false]);
 			if (c.note && c.noteBrackets) out.push([' [' + c.note + ']', false]);
 			prev = { source: c.source, pages: pp };
-			return tidy(out);
+			return { parts: tidy(out), why: why };
 		});
 	}
 
@@ -370,5 +379,5 @@
 		return /^\uFEFF?\s*TY\s{1,2}-/m.test(text) ? parseRis(text) : parseBib(text);
 	}
 
-	return { TYPES, names, smart, pages, date, entry, plain, compare, bibliography, citations, shortTitle, groupOf, missing, parseBib, parseRis, parseImport };
+	return { TYPES, names, smart, pages, date, entry, plain, compare, bibliography, citations, explained, shortTitle, groupOf, missing, parseBib, parseRis, parseImport };
 });
