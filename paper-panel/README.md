@@ -30,9 +30,18 @@ The patch also corrects three faults of the editor:
 
     node --test "paper-panel/tests/*.test.js"
 
-## Test AppImage
+## Paper tab in the toolbar
 
-`build-appimage.sh` in the top folder builds an AppImage from the official one,
-with this panel and without the AI and cloud parts. It needs both patches from
-`patches/` applied. It still carries the ONLYOFFICE name and logo, so it is for
-own testing only; a version that is passed on needs its own name and icon.
+`tab/` is a second, invisible plugin. It adds the Paper tab next to Plugins. Opening the
+tab opens the sidebar, and each button there does one thing in the sidebar. It needs the
+`RunPlugin` method and the `onToolbarTabClick` event from the sdkjs patch.
+
+## AppImage
+
+`build-appimage.sh` in the top folder builds an AppImage from the official one, with the
+panel and the tab, without the AI and cloud parts, and with the name and logo of
+CleanOffice (see `branding/`). Both patches from `patches/` have to be applied first.
+
+The license of ONLYOFFICE asks modified versions to say that they are modified, when, and
+that they are based on ONLYOFFICE. The About box does that. Keep the line there and
+change its date with each release.

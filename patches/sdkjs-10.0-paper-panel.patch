@@ -1,3 +1,53 @@
+diff --git a/common/apiBase_plugins.js b/common/apiBase_plugins.js
+index f2bf925..417496e 100644
+--- a/common/apiBase_plugins.js
++++ b/common/apiBase_plugins.js
+@@ -2320,6 +2320,45 @@
+ 	{
+ 		correctToolbarItems(this, items);
+ 		this.sendEvent("onPluginToolbarMenu", [items]);
++
++		// A plugin can also react when its tab is opened
++		let manager = this.pluginsManager;
++		let guids = {};
++		guids[items["guid"]] = true;
++		items["tabs"].forEach(function(tab)
++		{
++			let link = document.querySelector("a[data-tab=\"" + tab["id"] + "\"]");
++			if (link)
++				link.addEventListener("click", function() { manager.onPluginEvent2("onToolbarTabClick", tab["id"], guids); });
++		});
++	};
++
++	/**
++	 * Opens another plugin, or closes it when it is open and no action is given.
++	 * The action reaches that plugin as its "onPluginAction" event, also when it is only just starting.
++	 * @undocumented
++	 * @memberof Api
++	 * @alias RunPlugin
++	 * @param {string} guid - The plugin to open.
++	 * @param {string} [action] - What the plugin should do.
++	 * @returns {string} "wait" while the document is still loading, otherwise "open" or "closed".
++	 */
++	Api.prototype["pluginMethod_RunPlugin"] = function(guid, action)
++	{
++		if (!this.isDocumentLoadComplete)
++			return "wait";
++
++		let manager = this.pluginsManager;
++		if (!action || !manager.isRunned(guid))
++			manager.run(guid, 0, "");
++
++		if (action)
++		{
++			let guids = {};
++			guids[guid] = true;
++			manager.onPluginEvent2("onPluginAction", action, guids);
++		}
++		return manager.isRunned(guid) ? "open" : "closed";
+ 	};
+ 
+ 	/**
 diff --git a/common/plugins.js b/common/plugins.js
 index 5bd49ef..990ad3d 100644
 --- a/common/plugins.js

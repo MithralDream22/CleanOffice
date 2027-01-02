@@ -1,0 +1,26 @@
+{
+	"name": "Paper tab",
+	"guid": "asc.{5A9D0C41-7E63-4B0F-8C2A-91D4E6B7F302}",
+	"version": "0.3.0",
+	"minVersion": "10.0.0",
+	"variations": [
+		{
+			"description": "Adds the Paper tab to the toolbar and opens the paper sidebar",
+			"url": "index.html",
+			"icons": "icons/panel_light.svg",
+			"isViewer": false,
+			"EditorsSupport": [
+				"word"
+			],
+			"type": "system",
+			"isVisual": false,
+			"initDataType": "none",
+			"initData": "",
+			"buttons": [],
+			"events": [
+				"onToolbarMenuClick",
+				"onToolbarTabClick"
+			]
+		}
+	]
+}

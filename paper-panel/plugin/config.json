@@ -2,7 +2,7 @@
 	"name": "Paper",
 	"nameLocale": { "de": "Hausarbeit" },
 	"guid": "asc.{3C1E7F52-6B0A-4D1D-9C57-0A7E5B1D5E57}",
-	"version": "0.1.0",
+	"version": "0.3.0",
 	"minVersion": "10.0.0",
 	"variations": [
 		{
@@ -18,7 +18,7 @@
 			"initDataType": "none",
 			"initData": "",
 			"buttons": [],
-			"events": ["onClick"],
+			"events": ["onClick", "onPluginAction"],
 			"size": [320, 600]
 		}
 	]

@@ -328,10 +328,15 @@ function PAPER_EDITOR() {
 		if (list[0]) list[0].Select();
 		return !!list[0];
 	};
-	C.footnote = () => { doc.AddFootnote(); return true; };
+	C.footnote = function () {
+		if (doc.GetCurrentFootEndnote()) return { error: 'The cursor is already in a footnote.' };
+		doc.AddFootnote();
+		return {};
+	};
 
 	// ---- long quotation -------------------------------------------------------------------------
 	C.quote = function (a) {
+		if (doc.GetCurrentFootEndnote()) return { error: 'A long quotation belongs in the text, not in a footnote.' };
 		const S = { quote: doc.GetStyle('Long Quotation'), first: doc.GetStyle('First Paragraph') };
 		if (!S.quote || !S.first) { const all = styles(a); S.quote = all.quote; S.first = all.first; }
 		const r = doc.GetRangeBySelect(), chosen = r ? r.GetAllParagraphs() : [], list = chosen.length ? chosen : [doc.GetCurrentParagraph()];

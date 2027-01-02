@@ -393,7 +393,7 @@
 	VIEWS.quotes = function () {
 		const out = [h('div', { className: 'row' }, button('Import quotes', pickQuotes, state.quotes.length ? '' : 'primary'), cites.length ? button('Citations in the text · ' + cites.length, () => open({ kind: 'all', tab: 'quotes' })) : '')];
 		if (!state.quotes.length) {
-			out.push(h('p', {}, 'No quotes yet. In TrueScribe, mark passages with Quote and export them “For CleanOffice”. Then import the .quotes file here.'));
+			out.push(h('p', {}, 'No quotes yet. In TrueScribe, export the notes of a PDF for CleanOffice, then import the .quotes file here.'));
 			return out;
 		}
 		const list = h('div', {});
@@ -523,10 +523,11 @@
 		document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
 		main.replaceChildren.apply(main, VIEWS[view ? view.kind : tab]().filter(Boolean));
 	}
-	document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', function () {
-		tab = b.dataset.tab; view = null; draw();
+	function show(name) {
+		tab = name; view = null; draw();
 		if (tab !== 'paper') queue(() => read(true)).then(draw);
-	}));
+	}
+	document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 	$('cite').addEventListener('click', () => open({ kind: 'cite', tab: tab, back: { tab: tab } }));
 	$('open').addEventListener('click', () => open({ kind: 'find', tab: 'quotes' }));
 	// A click on a citation in the text opens it here, a click beside it closes it again
@@ -540,15 +541,26 @@
 			else if (view) { const b = view.back || {}; view = null; tab = b.tab || tab; draw(); }
 		});
 	};
-	$('note').addEventListener('click', () => queue(async () => { await stepOut(); await command('footnote'); }));
+	$('note').addEventListener('click', () => queue(async function () {
+		await stepOut();
+		const r = await command('footnote');
+		if (r.error) say(r.error, true);
+		await method('FocusEditor');
+	}));
 	$('quote').addEventListener('click', () => queue(async function () {
 		const r = await command('quote', base());
 		say(r.error || (r.undone ? 'Back to normal text.' : 'Set as a long quotation.'), !!r.error);
+		await method('FocusEditor');
 	}));
 	// Figures follow the text whenever the pointer comes back to the panel
 	document.addEventListener('mouseenter', () => { if (!view && (tab === 'length' || tab === 'check')) queue(() => read()).then(draw); });
 
 	Asc.plugin.init = function () { queue(() => read(true)).then(draw); };
+	// The Paper tab in the toolbar, see ../tab/tab.js
+	Asc.plugin.event_onPluginAction = function (action) {
+		if (['cite', 'quote', 'note'].indexOf(action) >= 0) $(action).click();
+		else if (VIEWS[action]) show(action);
+	};
 	Asc.plugin.button = function () { this.executeCommand('close', ''); };
 	const base0 = Asc.plugin.onThemeChangedBase;
 	Asc.plugin.onThemeChanged = function (theme) {

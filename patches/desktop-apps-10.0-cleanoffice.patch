@@ -1,3 +1,17 @@
+diff --git a/common/loginpage/res/img/idx-logo.svg b/common/loginpage/res/img/idx-logo.svg
+index 912a44a..5105d3a 100644
+--- a/common/loginpage/res/img/idx-logo.svg
++++ b/common/loginpage/res/img/idx-logo.svg
+@@ -1,5 +1,6 @@
+ <svg width="52" height="45" viewBox="0 0 52 45" fill="none" xmlns="http://www.w3.org/2000/svg">
+-    <path d="M23.4402 44.4485L3.28816 35.1802C1.57151 34.3711 1.57151 33.1206 3.28816 32.385L10.3041 29.1484L23.3656 35.1802C25.0823 35.9893 27.8438 35.9893 29.4859 35.1802L42.5474 29.1484L49.5633 32.385C51.2799 33.1941 51.2799 34.4446 49.5633 35.1802L29.4112 44.4485C27.8438 45.1841 25.0823 45.1841 23.4402 44.4485Z" fill="#FF6F3D"/>
+-    <path d="M23.4402 33.0468L3.28816 23.7785C1.57151 22.9694 1.57151 21.7189 3.28816 20.9833L10.1548 17.8203L23.4402 23.9256C25.1569 24.7348 27.9184 24.7348 29.5605 23.9256L42.8459 17.8203L49.7125 20.9833C51.4292 21.7924 51.4292 23.0429 49.7125 23.7785L29.5605 33.0468C27.8438 33.856 25.0822 33.856 23.4402 33.0468Z" fill="#95C038"/>
+-    <path d="M23.4396 21.9387L3.28749 12.6704C1.57084 11.8612 1.57084 10.6108 3.28749 9.87517L23.4396 0.606854C25.1562 -0.202285 27.9178 -0.202285 29.5598 0.606854L49.7119 9.87517C51.4285 10.6843 51.4285 11.9348 49.7119 12.6704L29.5598 21.9387C27.8432 22.6743 25.0816 22.6743 23.4396 21.9387Z" fill="#5DC0E8"/>
++<rect x="4" y="0.5" width="44" height="44" rx="10" fill="#1C5E55"/>
++<path d="M16.5 8h12.5l8 8v18.5a2.5 2.5 0 0 1-2.5 2.5h-18a2.5 2.5 0 0 1-2.5-2.5v-24a2.5 2.5 0 0 1 2.5-2.5z" fill="#fff"/>
++<path d="M29 8l8 8h-6a2 2 0 0 1-2-2z" fill="#9FD2C8"/>
++<path d="M18.5 20.5h14v2.300h-14zM18.5 25.5h14v2.300h-14zM18.5 30.5h8.5v2.300h-8.5z" fill="#1C5E55"/>
+ </svg>
 diff --git a/common/loginpage/src/app.jsx b/common/loginpage/src/app.jsx
 index 96d3b97..6170a4c 100644
 --- a/common/loginpage/src/app.jsx
@@ -81,8 +95,21 @@ index 96d3b97..6170a4c 100644
    initAiPanel();
    onMount(signalAppReady);
    return <HashRouter root={Shell}>{routes}</HashRouter>;
+diff --git a/common/loginpage/src/index.html b/common/loginpage/src/index.html
+index 746fb6a..d63fb96 100644
+--- a/common/loginpage/src/index.html
++++ b/common/loginpage/src/index.html
+@@ -1,7 +1,7 @@
+ <!doctype html>
+ <html>
+   <head>
+-    <title>ONLYOFFICE Documents</title>
++    <title>CleanOffice Documents</title>
+     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=IE8" />
+     <meta name="description" content="" />
 diff --git a/common/loginpage/src/routes/about/index.jsx b/common/loginpage/src/routes/about/index.jsx
-index e7ffded..63acdae 100644
+index e7ffded..7245cb5 100644
 --- a/common/loginpage/src/routes/about/index.jsx
 +++ b/common/loginpage/src/routes/about/index.jsx
 @@ -1,6 +1,6 @@
@@ -126,6 +153,16 @@ index e7ffded..63acdae 100644
                <Show when={updatesOn()}>
                  <div class="about-separator" />
                </Show>
+@@ -130,6 +104,9 @@ export default function About() {
+                     </a>
+                   </div>
+                 </Show>
++                <div class="about-field">
++                  {t("aboutModified", "Modified version of January 2, 2027, based on the original ONLYOFFICE software developed by Ascensio System SIA.")}
++                </div>
+                 <div class="about-footer-row">
+                   <Show when={versionInfo().rights}>
+                     <div class="about-field about-rights">{versionInfo().rights}</div>
 diff --git a/common/loginpage/src/routes/home/components/RecentList.jsx b/common/loginpage/src/routes/home/components/RecentList.jsx
 index 5eb2d56..a1420ce 100644
 --- a/common/loginpage/src/routes/home/components/RecentList.jsx
